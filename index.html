@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analizador de Inmuebles — Fix & Flip</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#1e293b; --panel2:#273449; --line:#334155;
+    --txt:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --accent2:#0ea5e9;
+    --green:#22c55e; --yellow:#eab308; --red:#ef4444;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    background:linear-gradient(160deg,#0f172a,#111d36);color:var(--txt);min-height:100vh}
+  header{display:flex;align-items:center;justify-content:space-between;
+    padding:16px 24px;border-bottom:1px solid var(--line);background:rgba(15,23,42,.7);
+    position:sticky;top:0;backdrop-filter:blur(8px);z-index:10}
+  header h1{font-size:18px;margin:0;display:flex;align-items:center;gap:8px}
+  .logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:grid;place-items:center;font-size:16px}
+  nav button{background:none;border:none;color:var(--muted);font-size:14px;cursor:pointer;
+    padding:8px 14px;border-radius:8px;font-weight:600}
+  nav button.active{color:#fff;background:var(--panel2)}
+  main{max-width:1200px;margin:0 auto;padding:24px}
+  .grid{display:grid;gap:16px}
+  .cols-2{grid-template-columns:1fr 1fr}
+  .cols-4{grid-template-columns:repeat(4,1fr)}
+  @media(max-width:820px){.cols-2,.cols-4{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .card h3{margin:0 0 12px;font-size:15px;display:flex;align-items:center;gap:8px}
+  label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+  input,select{width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--txt);font-size:14px}
+  input:focus,select:focus{outline:none;border-color:var(--accent)}
+  .row{display:flex;gap:10px}.row>*{flex:1}
+  button.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;
+    color:#04263a;font-weight:700;padding:11px 18px;border-radius:10px;cursor:pointer;font-size:14px;width:100%}
+  button.ghost{background:var(--panel2);border:1px solid var(--line);color:var(--txt);
+    padding:9px 14px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600}
+  .metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .metric{background:var(--panel2);border-radius:12px;padding:14px;text-align:center}
+  .metric .v{font-size:24px;font-weight:800;margin-top:4px}
+  .metric .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  .verdict{padding:12px 16px;border-radius:12px;font-weight:700;text-align:center;font-size:15px}
+  .v-green{background:rgba(34,197,94,.15);color:#4ade80;border:1px solid rgba(34,197,94,.4)}
+  .v-yellow{background:rgba(234,179,8,.15);color:#facc15;border:1px solid rgba(234,179,8,.4)}
+  .v-red{background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.4)}
+  .seg{display:flex;background:var(--panel2);border-radius:10px;padding:4px;gap:4px}
+  .seg button{flex:1;background:none;border:none;color:var(--muted);padding:8px;border-radius:8px;
+    cursor:pointer;font-size:13px;font-weight:600}
+  .seg button.active{background:var(--accent);color:#04263a}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td{padding:6px 0;border-bottom:1px solid var(--line)}
+  td:last-child{text-align:right;font-weight:600}
+  .bar{height:22px;border-radius:6px;background:var(--accent);margin:4px 0}
+  .bar-wrap{display:flex;align-items:center;gap:10px;font-size:12px;margin-bottom:6px}
+  .bar-wrap .lbl{width:130px;color:var(--muted)}
+  .bar-wrap .amt{width:90px;text-align:right}
+  .deal{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px;
+    display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;cursor:pointer}
+  .deal:hover{border-color:var(--accent)}
+  .deal .dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px}
+  .muted{color:var(--muted);font-size:13px}
+  .hide{display:none}
+  .pill{font-size:11px;padding:3px 8px;border-radius:20px;background:var(--panel2);color:var(--muted)}
+  .summary4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+  @media(max-width:820px){.summary4{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="logo">🏠</span> Analizador de Inmuebles</h1>
+  <nav>
+    <button id="nav-analyze" class="active" onclick="showView('analyze')">Nuevo Análisis</button>
+    <button id="nav-dash" onclick="showView('dash')">Dashboard</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ============ VISTA ANÁLISIS ============ -->
+  <section id="view-analyze">
+    <div class="grid cols-2">
+      <!-- INPUTS -->
+      <div>
+        <div class="card">
+          <h3>📥 Datos del anuncio</h3>
+          <label>URL del anuncio (Idealista u otro portal) — opcional</label>
+          <div class="row">
+            <input id="url" placeholder="https://www.idealista.com/inmueble/...">
+            <button class="ghost" style="flex:0 0 auto" onclick="importUrl()">Importar</button>
+          </div>
+          <p class="muted" style="margin:6px 0 0">La importación rellena datos de ejemplo (demo). Edítalos según el anuncio real.</p>
+          <div class="row">
+            <div><label>Precio de compra (€)</label><input id="price" type="number" value="120000"></div>
+            <div><label>Zona / Barrio</label><input id="zone" value="Ruzafa, Valencia"></div>
+          </div>
+          <div class="row">
+            <div><label>m² útiles</label><input id="sqm" type="number" value="78"></div>
+            <div><label>Habitaciones</label><input id="rooms" type="number" value="3"></div>
+            <div><label>Baños</label><input id="baths" type="number" value="1"></div>
+          </div>
+          <div class="row">
+            <div><label>Estado</label>
+              <select id="condition">
+                <option value="a_reformar">A reformar</option>
+                <option value="buen_estado">Buen estado</option>
+                <option value="reformado">Reformado</option>
+              </select>
+            </div>
+            <div><label>Cert. energético</label>
+              <select id="energy"><option>A</option><option>B</option><option>C</option><option>D</option><option selected>E</option><option>F</option><option>G</option></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+          <h3>💰 Nivel de reforma</h3>
+          <div class="seg" id="reno-seg">
+            <button data-lvl="estandar" onclick="setReno('estandar')">Estándar</button>
+            <button data-lvl="premium" class="active" onclick="setReno('premium')">Premium</button>
+            <button data-lvl="integral" onclick="setReno('integral')">Integral</button>
+          </div>
+          <table id="reno-table" style="margin-top:12px"></table>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+          <h3>📈 ARV & Parámetros financieros</h3>
+          <div class="row">
+            <div><label>Precio venta €/m² (zona reformada)</label><input id="arvSqm" type="number" value="2650"></div>
+            <div><label>ITP / Impuesto compra (%)</label><input id="itp" type="number" value="10" step="0.5"></div>
+          </div>
+          <div class="row">
+            <div><label>Capital propio (%)</label><input id="down" type="number" value="30"></div>
+            <div><label>Interés préstamo TIN (%)</label><input id="rate" type="number" value="5" step="0.1"></div>
+            <div><label>Horizonte (meses)</label><input id="months" type="number" value="8"></div>
+          </div>
+          <div class="row">
+            <div><label>Comisión venta (%)</label><input id="agency" type="number" value="3" step="0.5"></div>
+            <div><label>IRPF sobre ganancia (%)</label><input id="irpf" type="number" value="21" step="1"></div>
+            <div><label>Coste mensual (IBI+com.) €</label><input id="hold" type="number" value="150"></div>
+          </div>
+          <button class="primary" style="margin-top:16px" onclick="saveDeal()">💾 Guardar en Dashboard</button>
+        </div>
+      </div>
+
+      <!-- RESULTADOS -->
+      <div>
+        <div class="card">
+          <h3>📊 Resultado de viabilidad</h3>
+          <div id="verdict" class="verdict v-green">🟢 OPORTUNIDAD</div>
+          <div class="metrics" style="margin-top:14px">
+            <div class="metric"><div class="l">Beneficio neto</div><div class="v" id="m-profit">—</div></div>
+            <div class="metric"><div class="l">ROI</div><div class="v" id="m-roi">—</div></div>
+            <div class="metric"><div class="l">TIR anual</div><div class="v" id="m-irr">—</div></div>
+            <div class="metric"><div class="l">Compra máx (70%)</div><div class="v" id="m-max70">—</div></div>
+          </div>
+          <div class="metrics" style="margin-top:12px">
+            <div class="metric"><div class="l">ARV (venta est.)</div><div class="v" id="m-arv">—</div></div>
+            <div class="metric"><div class="l">Inversión total</div><div class="v" id="m-inv">—</div></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+          <h3>🧾 Desglose de costes</h3>
+          <div id="cost-bars"></div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+          <h3>📄 Informe</h3>
+          <p class="muted">Genera un informe ejecutivo imprimible (usa "Guardar como PDF" en el diálogo de impresión).</p>
+          <button class="ghost" onclick="printReport()">🖨️ Generar informe PDF</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ VISTA DASHBOARD ============ -->
+  <section id="view-dash" class="hide">
+    <div class="summary4">
+      <div class="metric"><div class="l">Analizados</div><div class="v" id="s-count">0</div></div>
+      <div class="metric"><div class="l">Oportunidades 🟢</div><div class="v" id="s-green">0</div></div>
+      <div class="metric"><div class="l">ROI medio</div><div class="v" id="s-roi">—</div></div>
+      <div class="metric"><div class="l">Beneficio potencial</div><div class="v" id="s-profit">—</div></div>
+    </div>
+    <div class="card">
+      <h3>🏘️ Inmuebles analizados <span class="muted" style="font-weight:400">(ordenados por rentabilidad)</span></h3>
+      <div id="deals"></div>
+      <p id="empty" class="muted">Aún no has guardado análisis. Ve a "Nuevo Análisis" y pulsa "Guardar en Dashboard".</p>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ============ MOTOR DE CÁLCULO FIX & FLIP ============ */
+const RENO_RATES = {
+  estandar: {"Albañilería":45,"Fontanería":30,"Electricidad":35,"Suelos":40,"Cocina":70,"Baños":60,"Pintura":22,"Licencias/Proyecto":18},
+  premium:  {"Albañilería":60,"Fontanería":40,"Electricidad":45,"Suelos":55,"Cocina":95,"Baños":85,"Pintura":28,"Licencias/Proyecto":22},
+  integral: {"Albañilería":85,"Fontanería":55,"Electricidad":60,"Suelos":75,"Cocina":130,"Baños":115,"Pintura":35,"Licencias/Proyecto":30}
+};
+let renoLevel = 'premium';
+let deals = JSON.parse(localStorage.getItem('deals')||'[]');
+
+const eur = n => new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(n);
+const pct = n => (n*100).toFixed(1)+'%';
+const val = id => parseFloat(document.getElementById(id).value)||0;
+
+function renoBreakdown(sqm, level){
+  const rates = RENO_RATES[level]; const out={}; let total=0;
+  for(const k in rates){ const c = Math.round(rates[k]*sqm); out[k]=c; total+=c; }
+  return {breakdown:out, total};
+}
+
+function irr(cashflows){
+  let r=0.02;
+  for(let i=0;i<80;i++){
+    let npv=0, d=0;
+    cashflows.forEach((cf,t)=>{ npv+=cf/Math.pow(1+r,t); d+= -t*cf/Math.pow(1+r,t+1); });
+    if(Math.abs(d)<1e-9) break;
+    const nr=r-npv/d;
+    if(!isFinite(nr)) break;
+    if(Math.abs(nr-r)<1e-7){r=nr;break;} r=nr;
+  }
+  return r;
+}
+
+function analyze(){
+  const price=val('price'), sqm=val('sqm');
+  const reno=renoBreakdown(sqm, renoLevel);
+  const arv = val('arvSqm')*sqm;
+  const itp = price*val('itp')/100;
+  const fixedAcq = price*0.012; // notaría+registro+gestoría ~1.2%
+  const acqTotal = price+itp+fixedAcq;
+  const loan = acqTotal*(1-val('down')/100);
+  const ownCapital = acqTotal-loan+reno.total;
+  const months = val('months');
+  const finCost = loan*(val('rate')/100/12)*months;
+  const holdCost = val('hold')*months;
+  const saleCost = arv*val('agency')/100;
+  const totalInv = acqTotal+reno.total+finCost+holdCost+saleCost;
+  const grossProfit = arv-totalInv;
+  const tax = Math.max(grossProfit,0)*val('irpf')/100;
+  const netProfit = grossProfit-tax;
+  const roi = netProfit/totalInv;
+  const max70 = arv*0.70 - reno.total;
+
+  // Flujo mensual para TIR
+  const cf=[-ownCapital];
+  for(let i=0;i<months-1;i++) cf.push(-(finCost+holdCost)/months);
+  cf.push(arv-saleCost-tax-loan);
+  const mIrr=irr(cf); const annualIrr=Math.pow(1+mIrr,12)-1;
+
+  let verdict='red';
+  if(roi>=0.20 && price<=max70 && netProfit>15000) verdict='green';
+  else if(roi>=0.10 && netProfit>0) verdict='yellow';
+
+  return {price,sqm,arv,reno,itp,acqTotal,finCost,holdCost,saleCost,
+    totalInv,netProfit,roi,irr:annualIrr,max70,verdict,
+    zone:document.getElementById('zone').value};
+}
+
+/* ============ RENDER ============ */
+function render(){
+  const r=analyze();
+  // reno table
+  let html='';
+  for(const k in r.reno.breakdown) html+=`<tr><td>${k}</td><td>${eur(r.reno.breakdown[k])}</td></tr>`;
+  html+=`<tr><td><b>TOTAL REFORMA</b></td><td><b>${eur(r.reno.total)} (${Math.round(r.reno.total/r.sqm)}€/m²)</b></td></tr>`;
+  document.getElementById('reno-table').innerHTML=html;
+  // metrics
+  document.getElementById('m-profit').textContent=eur(r.netProfit);
+  document.getElementById('m-roi').textContent=pct(r.roi);
+  document.getElementById('m-irr').textContent=isFinite(r.irr)?pct(r.irr):'—';
+  document.getElementById('m-max70').textContent=eur(r.max70);
+  document.getElementById('m-arv').textContent=eur(r.arv);
+  document.getElementById('m-inv').textContent=eur(r.totalInv);
+  // verdict
+  const v=document.getElementById('verdict');
+  const map={green:['v-green','🟢 OPORTUNIDAD'],yellow:['v-yellow','🟡 AJUSTADO — revisar supuestos'],red:['v-red','🔴 DESCARTAR']};
+  v.className='verdict '+map[r.verdict][0]; v.textContent=map[r.verdict][1];
+  // cost bars
+  const costs={'Compra + impuestos':r.acqTotal,'Reforma':r.reno.total,'Financieros':r.finCost,'Mantenimiento':r.holdCost,'Venta':r.saleCost};
+  const max=Math.max(...Object.values(costs));
+  let bars='';
+  for(const k in costs) bars+=`<div class="bar-wrap"><span class="lbl">${k}</span><div class="bar" style="width:${Math.max(4,costs[k]/max*100)}%"></div><span class="amt">${eur(costs[k])}</span></div>`;
+  document.getElementById('cost-bars').innerHTML=bars;
+}
+
+function setReno(l){renoLevel=l;
+  document.querySelectorAll('#reno-seg button').forEach(b=>b.classList.toggle('active',b.dataset.lvl===l));
+  render();}
+
+function importUrl(){
+  document.getElementById('price').value=118000+Math.round(Math.random()*40000);
+  document.getElementById('sqm').value=65+Math.round(Math.random()*40);
+  document.getElementById('zone').value=['Ruzafa, Valencia','Chamberí, Madrid','Gràcia, Barcelona','Triana, Sevilla'][Math.floor(Math.random()*4)];
+  document.getElementById('condition').value='a_reformar';
+  render();
+  alert('Datos de ejemplo importados (demo). Edítalos con los datos reales del anuncio.');
+}
+
+/* ============ DASHBOARD ============ */
+function saveDeal(){
+  const r=analyze();
+  deals.push({zone:r.zone,price:r.price,sqm:r.sqm,arv:r.arv,reno:r.reno.total,
+    netProfit:r.netProfit,roi:r.roi,verdict:r.verdict,id:Date.now()});
+  localStorage.setItem('deals',JSON.stringify(deals));
+  renderDash();
+  showView('dash');
+}
+
+function renderDash(){
+  const sorted=[...deals].sort((a,b)=>b.roi-a.roi);
+  const wrap=document.getElementById('deals');
+  document.getElementById('empty').style.display=deals.length?'none':'block';
+  const dot={green:'var(--green)',yellow:'var(--yellow)',red:'var(--red)'};
+  wrap.innerHTML=sorted.map(d=>`<div class="deal">
+    <div><span class="dot" style="background:${dot[d.verdict]}"></span>
+      <b>${d.zone}</b> · ${d.sqm} m²<br>
+      <span class="muted">Compra ${eur(d.price)} → ARV ${eur(d.arv)} · Reforma ${eur(d.reno)}</span></div>
+    <div style="text-align:right">
+      <div style="font-size:18px;font-weight:800">${(d.roi*100).toFixed(1)}%</div>
+      <div class="muted">Benef. ${eur(d.netProfit)}</div>
+      <button class="ghost" style="margin-top:6px;padding:4px 10px" onclick="delDeal(${d.id})">Eliminar</button>
+    </div></div>`).join('');
+  document.getElementById('s-count').textContent=deals.length;
+  document.getElementById('s-green').textContent=deals.filter(d=>d.verdict==='green').length;
+  document.getElementById('s-roi').textContent=deals.length?pct(deals.reduce((a,b)=>a+b.roi,0)/deals.length):'—';
+  document.getElementById('s-profit').textContent=eur(deals.reduce((a,b)=>a+Math.max(0,b.netProfit),0));
+}
+function delDeal(id){deals=deals.filter(d=>d.id!==id);localStorage.setItem('deals',JSON.stringify(deals));renderDash();}
+
+/* ============ NAV ============ */
+function showView(v){
+  document.getElementById('view-analyze').classList.toggle('hide',v!=='analyze');
+  document.getElementById('view-dash').classList.toggle('hide',v!=='dash');
+  document.getElementById('nav-analyze').classList.toggle('active',v==='analyze');
+  document.getElementById('nav-dash').classList.toggle('active',v==='dash');
+  if(v==='dash') renderDash();
+}
+function printReport(){window.print();}
+
+/* recalcular al cambiar cualquier input */
+document.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',render));
+render(); renderDash();
+</script>
+</body>
+</html>
